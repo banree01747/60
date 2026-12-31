@@ -1,0 +1,454 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Reusable Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email.lower() == 'banree01747@gmail.com';
+    }
+
+    function userProfilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(userProfilePath(request.auth.uid));
+    }
+
+    function getUserProfile() {
+      return get(userProfilePath(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isBootstrappedAdmin() || (isVerified() && hasUserProfile() && getUserProfile().status == 'active');
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && hasUserProfile() && getUserProfile().status == 'active' && getUserProfile().role == 'admin');
+    }
+
+    function isExecutive() {
+      return isAdmin() || (isVerified() && hasUserProfile() && getUserProfile().status == 'active' && getUserProfile().role == 'executive');
+    }
+
+    function isStaffOrAdmin() {
+      return isAdmin() || (isVerified() && hasUserProfile() && getUserProfile().status == 'active' && getUserProfile().role == 'staff');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidPeriodKey(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function unitExists(unitId) {
+      return exists(/databases/$(database)/documents/healthUnits/$(unitId));
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'healthUnitId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoUrl', 'role', 'healthUnitId', 'positionTitle', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidStr(data.displayName, 1, 120)
+        && isValidStr(data.email, 3, 180)
+        && isValidOptStr(data, 'photoUrl', 500)
+        && isValidOptStr(data, 'positionTitle', 120)
+        && (data.role in ['admin', 'executive', 'staff'])
+        && isValidId(data.healthUnitId)
+        && (data.status in ['active', 'inactive'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthUnit(data, unitId) {
+      return data.keys().hasAll(['unitId', 'name', 'shortName', 'subdistrict', 'hcode', 'targetElderly', 'careGivers', 'careManagers', 'updatedAt'])
+        && data.keys().hasOnly(['unitId', 'name', 'shortName', 'subdistrict', 'villageRef', 'hcode', 'targetElderly', 'careGivers', 'careManagers', 'updatedAt'])
+        && isValidId(data.unitId)
+        && data.unitId == unitId
+        && isValidStr(data.name, 1, 160)
+        && isValidStr(data.shortName, 1, 80)
+        && isValidStr(data.subdistrict, 1, 80)
+        && isValidOptStr(data, 'villageRef', 120)
+        && isValidStr(data.hcode, 4, 16)
+        && data.hcode.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidIntRange(data.targetElderly, 0, 50000)
+        && isValidIntRange(data.careGivers, 0, 2000)
+        && isValidIntRange(data.careManagers, 0, 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonthlyMetric(data, metricId) {
+      return data.keys().hasAll([
+          'metricId', 'unitId', 'fiscalYear', 'month', 'periodKey',
+          'totalElderly', 'adlScreened', 'adlSocial', 'adlHome', 'adlBed',
+          'dmTotal', 'dmControlled', 'htTotal', 'htControlled',
+          'ltcTarget', 'ltcCarePlan', 'fallRiskCount', 'depressionRiskCount',
+          'source', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'metricId', 'unitId', 'fiscalYear', 'month', 'periodKey',
+          'totalElderly', 'adlScreened', 'adlSocial', 'adlHome', 'adlBed',
+          'dmTotal', 'dmControlled', 'htTotal', 'htControlled',
+          'ltcTarget', 'ltcCarePlan', 'fallRiskCount', 'depressionRiskCount',
+          'source', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.metricId)
+        && data.metricId == metricId
+        && isValidId(data.unitId)
+        && isValidIntRange(data.fiscalYear, 2560, 2600)
+        && isValidIntRange(data.month, 1, 12)
+        && isValidPeriodKey(data.periodKey)
+        && isValidIntRange(data.totalElderly, 0, 50000)
+        && isValidIntRange(data.adlScreened, 0, data.totalElderly)
+        && isValidIntRange(data.adlSocial, 0, data.adlScreened)
+        && isValidIntRange(data.adlHome, 0, data.adlScreened)
+        && isValidIntRange(data.adlBed, 0, data.adlScreened)
+        && (data.adlSocial + data.adlHome + data.adlBed <= data.adlScreened)
+        && isValidIntRange(data.dmTotal, 0, data.totalElderly)
+        && isValidIntRange(data.dmControlled, 0, data.dmTotal)
+        && isValidIntRange(data.htTotal, 0, data.totalElderly)
+        && isValidIntRange(data.htControlled, 0, data.htTotal)
+        && isValidIntRange(data.ltcTarget, 0, data.totalElderly)
+        && isValidIntRange(data.ltcCarePlan, 0, data.ltcTarget)
+        && isValidIntRange(data.fallRiskCount, 0, data.totalElderly)
+        && isValidIntRange(data.depressionRiskCount, 0, data.totalElderly)
+        && (data.source in ['seed', 'manual', 'hdc_api'])
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRiskAlert(data, alertId) {
+      return data.keys().hasAll([
+          'alertId', 'caseCode', 'unitId', 'village', 'ageGroup',
+          'category', 'severity', 'title', 'summary', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'alertId', 'caseCode', 'unitId', 'village', 'ageGroup',
+          'category', 'severity', 'title', 'summary', 'status',
+          'assignedTo', 'resolutionNote', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.alertId)
+        && data.alertId == alertId
+        && isValidStr(data.caseCode, 3, 40)
+        && data.caseCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.unitId)
+        && isValidStr(data.village, 1, 100)
+        && (data.ageGroup in ['60-69', '70-79', '80+'])
+        && (data.category in ['adl_drop', 'ncd_uncontrolled', 'overdue_visit', 'fall_risk', 'depression', 'coverage_low'])
+        && (data.severity in ['critical', 'warning'])
+        && isValidStr(data.title, 3, 160)
+        && isValidStr(data.summary, 5, 800)
+        && (data.status in ['open', 'in_progress', 'resolved'])
+        && isValidOptStr(data, 'assignedTo', 120)
+        && isValidOptStr(data, 'resolutionNote', 1000)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExecutiveReport(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'periodKey', 'fiscalYear', 'month', 'unitScope',
+          'title', 'executiveSummary', 'keyTrends', 'priorityAreas', 'recommendations',
+          'totalElderly', 'screenedRate', 'socialCount', 'homeCount', 'bedCount',
+          'dmControlRate', 'htControlRate', 'criticalAlertsCount', 'warningAlertsCount',
+          'status', 'generatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'periodKey', 'fiscalYear', 'month', 'unitScope',
+          'title', 'executiveSummary', 'keyTrends', 'priorityAreas', 'recommendations',
+          'totalElderly', 'screenedRate', 'socialCount', 'homeCount', 'bedCount',
+          'dmControlRate', 'htControlRate', 'criticalAlertsCount', 'warningAlertsCount',
+          'status', 'generatedBy', 'generatedByName', 'approvedBy', 'approvedByName',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.reportId)
+        && data.reportId == reportId
+        && isValidPeriodKey(data.periodKey)
+        && isValidIntRange(data.fiscalYear, 2560, 2600)
+        && isValidIntRange(data.month, 1, 12)
+        && isValidId(data.unitScope)
+        && isValidStr(data.title, 3, 180)
+        && isValidStr(data.executiveSummary, 10, 4000)
+        && isValidStr(data.keyTrends, 5, 3000)
+        && isValidStr(data.priorityAreas, 5, 3000)
+        && isValidStr(data.recommendations, 5, 3500)
+        && isValidIntRange(data.totalElderly, 0, 200000)
+        && isValidNumberRange(data.screenedRate, 0, 100)
+        && isValidIntRange(data.socialCount, 0, 200000)
+        && isValidIntRange(data.homeCount, 0, 200000)
+        && isValidIntRange(data.bedCount, 0, 200000)
+        && isValidNumberRange(data.dmControlRate, 0, 100)
+        && isValidNumberRange(data.htControlRate, 0, 100)
+        && isValidIntRange(data.criticalAlertsCount, 0, 10000)
+        && isValidIntRange(data.warningAlertsCount, 0, 10000)
+        && (data.status in ['draft', 'approved'])
+        && isValidId(data.generatedBy)
+        && isValidOptStr(data, 'generatedByName', 120)
+        && isValidOptStr(data, 'approvedBy', 128)
+        && isValidOptStr(data, 'approvedByName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHdcConfig(data, configId) {
+      return data.keys().hasAll([
+          'configId', 'mode', 'baseUrl', 'provinceCode', 'districtCode',
+          'syncSchedule', 'lastSyncStatus', 'lastSyncMessage', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'configId', 'mode', 'baseUrl', 'endpointPath', 'httpMethod',
+          'authHeaderName', 'responseDataPath', 'timeoutSec',
+          'provinceCode', 'districtCode', 'syncSchedule',
+          'lastSyncStatus', 'lastSyncMessage', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.configId)
+        && data.configId == configId
+        && (data.mode in ['simulation', 'api_ready'])
+        && isValidStr(data.baseUrl, 0, 300)
+        && isValidOptStr(data, 'endpointPath', 240)
+        && (!('httpMethod' in data) || (data.httpMethod in ['GET', 'POST']))
+        && isValidOptStr(data, 'authHeaderName', 80)
+        && isValidOptStr(data, 'responseDataPath', 80)
+        && (!('timeoutSec' in data) || isValidIntRange(data.timeoutSec, 2, 15))
+        && isValidStr(data.provinceCode, 2, 4)
+        && data.provinceCode.matches('^[0-9]+$')
+        && isValidStr(data.districtCode, 4, 6)
+        && data.districtCode.matches('^[0-9]+$')
+        && (data.syncSchedule in ['manual', 'daily', 'monthly'])
+        && (data.lastSyncStatus in ['idle', 'ok', 'error', 'unconfigured'])
+        && isValidStr(data.lastSyncMessage, 0, 500)
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Collection: users (PII isolated to owner or admin) ----
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().status == 'active')
+          || (incoming().role == 'staff' && incoming().status == 'active')
+        );
+
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'healthUnitId', 'positionTitle', 'displayName', 'photoUrl', 'updatedAt']))
+          || (request.auth.uid == uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'positionTitle', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // ---- Collection: healthUnits ----
+    match /healthUnits/{unitId} {
+      allow get: if isSignedIn() && isValidId(unitId) && isActiveUser();
+      allow list: if isSignedIn() && isActiveUser();
+
+      allow create: if isAdmin()
+        && isValidId(unitId)
+        && isValidHealthUnit(incoming(), unitId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(unitId)
+        && isValidHealthUnit(incoming(), unitId)
+        && incoming().unitId == existing().unitId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortName', 'subdistrict', 'villageRef', 'hcode', 'targetElderly', 'careGivers', 'careManagers', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(unitId);
+    }
+
+    // ---- Collection: monthlyMetrics ----
+    match /monthlyMetrics/{metricId} {
+      allow get: if isSignedIn() && isValidId(metricId) && isActiveUser();
+      allow list: if isSignedIn() && isActiveUser();
+
+      allow create: if isVerified()
+        && isValidId(metricId)
+        && isValidMonthlyMetric(incoming(), metricId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isStaffOrAdmin()
+        && unitExists(incoming().unitId);
+
+      allow update: if isVerified()
+        && isValidId(metricId)
+        && isValidMonthlyMetric(incoming(), metricId)
+        && incoming().metricId == existing().metricId
+        && incoming().unitId == existing().unitId
+        && incoming().periodKey == existing().periodKey
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isStaffOrAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalElderly', 'adlScreened', 'adlSocial', 'adlHome', 'adlBed',
+          'dmTotal', 'dmControlled', 'htTotal', 'htControlled',
+          'ltcTarget', 'ltcCarePlan', 'fallRiskCount', 'depressionRiskCount',
+          'source', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(metricId);
+    }
+
+    // ---- Collection: riskAlerts ----
+    match /riskAlerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && isActiveUser();
+      allow list: if isSignedIn() && isActiveUser();
+
+      allow create: if isVerified()
+        && isValidId(alertId)
+        && isValidRiskAlert(incoming(), alertId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isStaffOrAdmin() && incoming().status == 'open'))
+        && unitExists(incoming().unitId);
+
+      allow update: if isVerified()
+        && isValidId(alertId)
+        && isValidRiskAlert(incoming(), alertId)
+        && incoming().alertId == existing().alertId
+        && incoming().caseCode == existing().caseCode
+        && incoming().unitId == existing().unitId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'severity', 'title', 'summary', 'assignedTo', 'resolutionNote', 'updatedAt']))
+          || (
+            isStaffOrAdmin()
+            && existing().status != 'resolved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedTo', 'resolutionNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(alertId);
+    }
+
+    // ---- Collection: executiveReports ----
+    match /executiveReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && isActiveUser();
+      allow list: if isSignedIn() && isActiveUser();
+
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && isValidExecutiveReport(incoming(), reportId)
+        && incoming().generatedBy == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isStaffOrAdmin() || isExecutive());
+
+      allow update: if isVerified()
+        && isValidId(reportId)
+        && isValidExecutiveReport(incoming(), reportId)
+        && incoming().reportId == existing().reportId
+        && incoming().periodKey == existing().periodKey
+        && incoming().generatedBy == existing().generatedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'executiveSummary', 'keyTrends', 'priorityAreas', 'recommendations', 'status', 'approvedBy', 'approvedByName', 'updatedAt']))
+          || (
+            isExecutive()
+            && existing().status == 'draft'
+            && incoming().status == 'approved'
+            && incoming().approvedBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'approvedByName', 'executiveSummary', 'keyTrends', 'priorityAreas', 'recommendations', 'updatedAt'])
+          )
+          || (
+            (isStaffOrAdmin() || isExecutive())
+            && existing().status == 'draft'
+            && incoming().status == 'draft'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'executiveSummary', 'keyTrends', 'priorityAreas', 'recommendations', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // ---- Collection: hdcConfigs ----
+    match /hdcConfigs/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && isActiveUser();
+      allow list: if isSignedIn() && isActiveUser();
+
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && isValidHdcConfig(incoming(), configId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && isValidHdcConfig(incoming(), configId)
+        && incoming().configId == existing().configId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'mode', 'baseUrl', 'endpointPath', 'httpMethod',
+          'authHeaderName', 'responseDataPath', 'timeoutSec',
+          'provinceCode', 'districtCode', 'syncSchedule',
+          'lastSyncStatus', 'lastSyncMessage', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

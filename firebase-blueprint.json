@@ -1,0 +1,587 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated user profile and RBAC role assignment for Don Phut District Health Office elderly care dashboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "executive", "staff"]
+        },
+        "healthUnitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "positionTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "healthUnitId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthUnit": {
+      "title": "Health Unit",
+      "description": "Primary care unit (Don Phut Hospital or Tambon Health Promoting Hospital) in Amphoe Don Phut, Saraburi.",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "shortName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subdistrict": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "villageRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "hcode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetElderly": {
+          "type": "integer"
+        },
+        "careGivers": {
+          "type": "integer"
+        },
+        "careManagers": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "unitId",
+        "name",
+        "shortName",
+        "subdistrict",
+        "hcode",
+        "targetElderly",
+        "careGivers",
+        "careManagers",
+        "updatedAt"
+      ]
+    },
+    "MonthlyMetric": {
+      "title": "Monthly Health Metric",
+      "description": "Monthly aggregated elderly care statistics per health unit aligned with Saraburi HDC ADL and NCD indicators.",
+      "type": "object",
+      "properties": {
+        "metricId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fiscalYear": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "periodKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "totalElderly": {
+          "type": "integer"
+        },
+        "adlScreened": {
+          "type": "integer"
+        },
+        "adlSocial": {
+          "type": "integer"
+        },
+        "adlHome": {
+          "type": "integer"
+        },
+        "adlBed": {
+          "type": "integer"
+        },
+        "dmTotal": {
+          "type": "integer"
+        },
+        "dmControlled": {
+          "type": "integer"
+        },
+        "htTotal": {
+          "type": "integer"
+        },
+        "htControlled": {
+          "type": "integer"
+        },
+        "ltcTarget": {
+          "type": "integer"
+        },
+        "ltcCarePlan": {
+          "type": "integer"
+        },
+        "fallRiskCount": {
+          "type": "integer"
+        },
+        "depressionRiskCount": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["seed", "manual", "hdc_api"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "metricId",
+        "unitId",
+        "fiscalYear",
+        "month",
+        "periodKey",
+        "totalElderly",
+        "adlScreened",
+        "adlSocial",
+        "adlHome",
+        "adlBed",
+        "dmTotal",
+        "dmControlled",
+        "htTotal",
+        "htControlled",
+        "ltcTarget",
+        "ltcCarePlan",
+        "fallRiskCount",
+        "depressionRiskCount",
+        "source",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "RiskAlert": {
+      "title": "Risk Alert",
+      "description": "Automated anonymized risk alert for elderly residents or service gaps requiring home visit or intervention.",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caseCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "village": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["60-69", "70-79", "80+"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "adl_drop",
+            "ncd_uncontrolled",
+            "overdue_visit",
+            "fall_risk",
+            "depression",
+            "coverage_low"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "warning"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "resolved"]
+        },
+        "assignedTo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "resolutionNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "alertId",
+        "caseCode",
+        "unitId",
+        "village",
+        "ageGroup",
+        "category",
+        "severity",
+        "title",
+        "summary",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExecutiveReport": {
+      "title": "Executive Monthly Report",
+      "description": "Monthly AI-assisted executive summary report aggregating district-wide elderly health statistics.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "periodKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "fiscalYear": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "unitScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "executiveSummary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "keyTrends": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "priorityAreas": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "recommendations": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3500
+        },
+        "totalElderly": {
+          "type": "integer"
+        },
+        "screenedRate": {
+          "type": "number"
+        },
+        "socialCount": {
+          "type": "integer"
+        },
+        "homeCount": {
+          "type": "integer"
+        },
+        "bedCount": {
+          "type": "integer"
+        },
+        "dmControlRate": {
+          "type": "number"
+        },
+        "htControlRate": {
+          "type": "number"
+        },
+        "criticalAlertsCount": {
+          "type": "integer"
+        },
+        "warningAlertsCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "approved"]
+        },
+        "generatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "generatedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "approvedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reportId",
+        "periodKey",
+        "fiscalYear",
+        "month",
+        "unitScope",
+        "title",
+        "executiveSummary",
+        "keyTrends",
+        "priorityAreas",
+        "recommendations",
+        "totalElderly",
+        "screenedRate",
+        "socialCount",
+        "homeCount",
+        "bedCount",
+        "dmControlRate",
+        "htControlRate",
+        "criticalAlertsCount",
+        "warningAlertsCount",
+        "status",
+        "generatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HdcConfig": {
+      "title": "HDC Saraburi API Configuration",
+      "description": "Integration settings for future connection to Saraburi HDC API without storing client-exposed secrets.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["simulation", "api_ready"]
+        },
+        "baseUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "endpointPath": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "httpMethod": {
+          "type": "string",
+          "enum": ["GET", "POST"]
+        },
+        "authHeaderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "responseDataPath": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "timeoutSec": {
+          "type": "integer"
+        },
+        "provinceCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 4,
+          "pattern": "^[0-9]+$"
+        },
+        "districtCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 6,
+          "pattern": "^[0-9]+$"
+        },
+        "syncSchedule": {
+          "type": "string",
+          "enum": ["manual", "daily", "monthly"]
+        },
+        "lastSyncStatus": {
+          "type": "string",
+          "enum": ["idle", "ok", "error", "unconfigured"]
+        },
+        "lastSyncMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "configId",
+        "mode",
+        "baseUrl",
+        "provinceCode",
+        "districtCode",
+        "syncSchedule",
+        "lastSyncStatus",
+        "lastSyncMessage",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and RBAC role assignments. Readable only by owner or admin."
+    },
+    "/healthUnits/{unitId}": {
+      "schema": { "$ref": "#/entities/HealthUnit" },
+      "description": "Reference list of Don Phut Hospital and 5 Tambon Health Promoting Hospitals."
+    },
+    "/monthlyMetrics/{metricId}": {
+      "schema": { "$ref": "#/entities/MonthlyMetric" },
+      "description": "Monthly aggregated elderly care statistics aligned with HDC Saraburi indicators."
+    },
+    "/riskAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/RiskAlert" },
+      "description": "Automated anonymized risk alerts and home visit resolution workflow."
+    },
+    "/executiveReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ExecutiveReport" },
+      "description": "Monthly AI-generated executive summaries and approval history."
+    },
+    "/hdcConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/HdcConfig" },
+      "description": "Future Saraburi HDC API adapter configuration (no secret keys stored in client DB)."
+    }
+  }
+}
